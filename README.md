@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Solana Dither Kit Chart
 
-## Getting Started
+Real-time Solana price charts built with [dither-kit](https://www.tripwire.sh/dither-kit), the [Solana Tracker Data API SDK](https://github.com/solanatracker/data-api-sdk), and [Next.js](https://nextjs.org/).
 
-First, run the development server:
+A sibling example to [solana-liveline-chart-example](https://github.com/solanatracker/solana-liveline-chart-example) — same Data API + Datastream pipeline, composable dithered charts instead of Liveline.
+
+## Stack
+
+| | |
+|---|---|
+| [Next.js 16](https://nextjs.org/) | App Router, Turbopack |
+| [next-ws](https://www.npmjs.com/package/next-ws) | App Router WebSocket routes (proxies Datastream) |
+| [dither-kit](https://www.tripwire.sh/dither-kit) | Composable dithered area / line charts |
+| [@solana-tracker/data-api](https://github.com/solanatracker/data-api-sdk) | REST + WebSocket SDK |
+| [TanStack Query](https://tanstack.com/query) | Data fetching and caching |
+| [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) | Styling / component host for dither-kit |
+
+## Setup
 
 ```bash
+git clone https://github.com/solanatracker/solana-ditherkit-chart-example.git
+cd solana-ditherkit-chart-example
+cp .env.example .env   # add your keys
+npm install            # runs `next-ws patch` via prepare
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> **Note:** Live streaming needs a long-lived Node server (`next dev` / `next start`). `next-ws` is not compatible with serverless hosts like Vercel.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Environment
 
-## Learn More
+| Variable | Required | Public? | Description |
+|---|---|---|---|
+| `NEXT_PUBLIC_DATA_API_KEY` | Yes | Yes | [Solana Tracker API key](https://www.solanatracker.io/account) for REST chart/token data |
+| `DATASTREAM_URL` | No — needed for live updates (Premium+) | **No (server-only)** | Full Datastream WebSocket URL, e.g. `wss://datastream.solanatracker.io/your-datastream-key` |
+| `NEXT_PUBLIC_API_BASE` | No | Yes | Override Data API base (default `https://data.solanatracker.io`) |
 
-To learn more about Next.js, take a look at the following resources:
+The browser connects to `/ws` on this app. That route (via `next-ws`) proxies to `DATASTREAM_URL`, so the Datastream key never ships in the client bundle.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Without `DATASTREAM_URL`, historical candles still load; the live tip will not stream.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Structure
 
-## Deploy on Vercel
+```
+src/
+├── app/
+│   ├── ws/route.ts             Private WS proxy (next-ws → DATASTREAM_URL)
+│   ├── layout.tsx              Root layout with providers
+│   ├── page.tsx                Entry point
+│   └── globals.css             Tailwind + shadcn theme
+├── components/
+│   ├── chart-page.tsx          Page layout, theme toggle, links
+│   ├── dither-chart.tsx        Chart + candle-aligned live streaming
+│   ├── series-stroke.tsx       Crisp SVG stroke over the dither fill
+│   └── dither-kit/             Installed via @dither-kit/cli
+├── providers/
+│   ├── query-provider.tsx      TanStack Query client
+│   └── token-provider.tsx      Token state and data fetching
+└── services/
+    ├── api.ts                  Data API Client singleton
+    └── datastream.ts           Browser Datastream → /ws
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## What it demonstrates
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Historical OHLCV from the Data API, windowed by `1s` / `1m` / `5m` / `15m` / `1h` / `4h` / `1d`
+- Live price via Datastream through a private `next-ws` proxy, snapped to the active candle interval
+- dither-kit `AreaChart` / `LineChart` with bloom, sparkline, avatar, buttons, and a blue gradient wash
+- Price-domain zoom (dither-kit’s y-scale includes `0`, so values are offset for a readable path)
+
+## dither-kit
+
+Charts are installed from the [tripwire registry](https://www.tripwire.sh/dither-kit) into `src/components/dither-kit/` (see `dither-kit.json` lockfile):
+
+```bash
+npx @dither-kit/cli add area-chart button avatar gradient
+```
+
+Requires a shadcn project (`components.json`). Re-run the CLI to update components.
+
+## License
+
+MIT
