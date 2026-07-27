@@ -4,6 +4,8 @@ Real-time Solana price charts built with [dither-kit](https://www.tripwire.sh/di
 
 A sibling example to [solana-liveline-chart-example](https://github.com/solanatracker/solana-liveline-chart-example) — same Data API + Datastream pipeline, composable dithered charts instead of Liveline.
 
+![Solana dither-kit chart preview](docs/preview.jpg)
+
 ## Stack
 
 | | |
